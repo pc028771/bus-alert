@@ -1,0 +1,46 @@
+# Xcode
+.build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.swiftpm/
+*.swiftpm/xcode/package.xcworkspace/
+xcuserdata/
+
+# Swift Package Manager
+Packages/
+.swiftpm/
+
+# Build artifacts
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Cocoapods (if used)
+Pods/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment & Secrets
+.env*
+Config.xcconfig
+*.xcconfig
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
