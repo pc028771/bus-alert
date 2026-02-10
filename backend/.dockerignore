@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.git/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+tests/
+*.log
+.env*
+!.env.example
+Dockerfile
+.dockerignore

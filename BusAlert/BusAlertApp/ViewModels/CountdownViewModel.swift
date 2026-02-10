@@ -6,32 +6,31 @@ import BusAlertKit
 /// ViewModel for the rush countdown mode.
 @MainActor
 final class CountdownViewModel: ObservableObject {
-    private let tdxService: TDXService
+    private let apiService: BackendAPIService
     private let locationService: LocationService
-    private let cacheService: CacheService
 
     @Published var reminder: Reminder
     @Published private(set) var arrivalEstimation: ArrivalEstimation?
-    @Published private(set) var busPositions: [BusPosition] = []
     @Published private(set) var distanceToStop: Double?
     @Published private(set) var rushAdvice: RushAdvisor.Advice = .relaxed
     @Published private(set) var estimatedWalkingTime: TimeInterval?
     @Published private(set) var isLoading = false
     @Published private(set) var error: String?
 
+    /// The target stop's coordinate, resolved once.
+    private var targetStopCoordinate: CLLocationCoordinate2D?
+
     private var updateTask: Task<Void, Never>?
-    private static let updateInterval: TimeInterval = 15 // Update every 15 seconds
+    private static let updateInterval: TimeInterval = 15
 
     init(
         reminder: Reminder,
-        tdxService: TDXService,
-        locationService: LocationService,
-        cacheService: CacheService
+        apiService: BackendAPIService,
+        locationService: LocationService
     ) {
         self.reminder = reminder
-        self.tdxService = tdxService
+        self.apiService = apiService
         self.locationService = locationService
-        self.cacheService = cacheService
     }
 
     // MARK: - Lifecycle
@@ -64,34 +63,33 @@ final class CountdownViewModel: ObservableObject {
         error = nil
 
         let routeName = reminder.routeName ?? reminder.routeId
-        let city = await findCity()
-
-        guard let city else {
+        guard let city = findCity() else {
             error = "無法找到路線所屬城市"
             isLoading = false
             return
         }
 
         do {
-            // Fetch arrival estimations
-            let arrivals = try await tdxService.fetchEstimatedArrivals(
+            // Fetch arrival estimations from backend
+            let arrivals = try await apiService.getArrivals(
                 city: city,
-                routeName: routeName
+                routeName: routeName,
+                stopId: reminder.stopId
             )
 
-            // Find the estimation for our stop
-            arrivalEstimation = arrivals.first { arrival in
-                arrival.stopId == reminder.stopId && arrival.stopStatus == .normal
+            arrivalEstimation = arrivals.first { $0.stopStatus == 0 }
+
+            // Resolve target stop coordinate if not yet known
+            if targetStopCoordinate == nil {
+                let stopDirections = try await apiService.getStops(city: city, routeName: routeName)
+                for dir in stopDirections {
+                    if let stop = dir.stops.first(where: { $0.id == reminder.stopId }) {
+                        targetStopCoordinate = stop.coordinate
+                        break
+                    }
+                }
             }
 
-            // Fetch bus positions
-            let positions = try await tdxService.fetchRealTimeNearStop(
-                city: city,
-                routeName: routeName
-            )
-            busPositions = positions
-
-            // Update distance and rush advice
             updateDistanceAndAdvice()
         } catch {
             self.error = error.localizedDescription
@@ -101,21 +99,16 @@ final class CountdownViewModel: ObservableObject {
     }
 
     private func updateDistanceAndAdvice() {
-        // Get stop coordinate from cache
-        guard let stops = Task { await cacheService.getCachedStops(for: reminder.routeId) } as? [Stop],
-              let targetStop = stops.first(where: { $0.id == reminder.stopId })
-        else { return }
+        guard let coord = targetStopCoordinate else { return }
 
-        // Calculate distance to stop
-        if let distance = locationService.distanceTo(targetStop.coordinate) {
+        if let distance = locationService.distanceTo(coord) {
             distanceToStop = distance
             estimatedWalkingTime = DistanceCalculator.estimatedWalkingTime(distanceMeters: distance)
 
-            // Calculate rush advice
-            if let arrivalTime = arrivalEstimation?.estimatedArrivalTime {
+            if let seconds = arrivalEstimation?.estimatedSeconds {
                 rushAdvice = RushAdvisor.calculate(
                     distanceToStop: distance,
-                    busArrivalTime: TimeInterval(arrivalTime)
+                    busArrivalTime: TimeInterval(seconds)
                 )
             }
         }
@@ -123,22 +116,25 @@ final class CountdownViewModel: ObservableObject {
 
     // MARK: - Helpers
 
-    private func findCity() async -> City? {
-        for city in City.allCases {
-            if let routes = await cacheService.getCachedRoutes(for: city),
-               routes.contains(where: { $0.id == reminder.routeId }) {
-                return city
+    private func findCity() -> City? {
+        // Try to determine city from reminder context
+        if let cityStr = reminder.routeId.prefix(3) as? Substring {
+            // Route IDs from TDX start with city prefix (e.g., TPE for Taipei)
+            let prefix = String(cityStr)
+            switch prefix {
+            case "TPE": return .taipei
+            case "NWT": return .newTaipei
+            case "TAO": return .taoyuan
+            default: return .interCity
             }
         }
-        return nil
+        return .taipei
     }
 
     // MARK: - Formatted Values
 
     var formattedArrivalTime: String {
-        guard let seconds = arrivalEstimation?.estimatedArrivalTime else {
-            return "--"
-        }
+        guard let seconds = arrivalEstimation?.estimatedSeconds else { return "--" }
         return DistanceCalculator.formattedTime(seconds: TimeInterval(seconds))
     }
 

@@ -17,8 +17,13 @@ public enum City: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// TDX API path segment for the city.
+    /// API path segment for the city.
     public var apiPath: String {
         rawValue
+    }
+
+    /// Initialize from API path string (e.g., "Taipei").
+    public init?(apiPath: String) {
+        self.init(rawValue: apiPath)
     }
 }

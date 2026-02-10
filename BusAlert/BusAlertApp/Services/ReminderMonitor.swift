@@ -5,7 +5,7 @@ import BusAlertKit
 /// Monitors active reminders and triggers alerts when buses approach target stops.
 @MainActor
 final class ReminderMonitor: ObservableObject {
-    private let tdxService: TDXService
+    private let apiService: BackendAPIService
     private let notificationService: NotificationService
     private let speechService: SpeechService
     private let syncService: iCloudSyncService
@@ -17,17 +17,16 @@ final class ReminderMonitor: ObservableObject {
     private var monitoringTask: Task<Void, Never>?
     private var notifiedReminders = Set<UUID>()
 
-    // Polling interval: 30 seconds
     private static let pollingInterval: TimeInterval = 30
 
     init(
-        tdxService: TDXService,
+        apiService: BackendAPIService,
         notificationService: NotificationService,
         speechService: SpeechService,
         syncService: iCloudSyncService,
         cacheService: CacheService
     ) {
-        self.tdxService = tdxService
+        self.apiService = apiService
         self.notificationService = notificationService
         self.speechService = speechService
         self.syncService = syncService
@@ -36,7 +35,6 @@ final class ReminderMonitor: ObservableObject {
 
     // MARK: - Monitoring Control
 
-    /// Starts monitoring all active reminders.
     func startMonitoring() {
         guard !isMonitoring else { return }
         isMonitoring = true
@@ -51,14 +49,12 @@ final class ReminderMonitor: ObservableObject {
         }
     }
 
-    /// Stops monitoring.
     func stopMonitoring() {
         isMonitoring = false
         monitoringTask?.cancel()
         monitoringTask = nil
     }
 
-    /// Resets notification state for a specific reminder.
     func resetNotification(for reminderId: UUID) {
         notifiedReminders.remove(reminderId)
     }
@@ -69,19 +65,17 @@ final class ReminderMonitor: ObservableObject {
         let activeReminders = syncService.reminders.filter { $0.isActive }
         guard !activeReminders.isEmpty else { return }
 
-        // Group reminders by route for efficient API calls
         let routeGroups = Dictionary(grouping: activeReminders) { $0.routeId }
 
         for (_, reminders) in routeGroups {
             guard let firstReminder = reminders.first,
                   let routeName = firstReminder.routeName else { continue }
 
-            // Determine city from cached route data
-            let city = await findCity(for: firstReminder.routeId)
+            let city = findCity(for: firstReminder.routeId)
             guard let city else { continue }
 
             do {
-                let arrivals = try await tdxService.fetchEstimatedArrivals(
+                let arrivals = try await apiService.getArrivals(
                     city: city,
                     routeName: routeName
                 )
@@ -100,48 +94,23 @@ final class ReminderMonitor: ObservableObject {
         _ reminder: Reminder,
         arrivals: [ArrivalEstimation]
     ) async {
-        // Find matching arrival estimations for this reminder's stop
         let matchingArrivals = arrivals.filter { arrival in
-            arrival.stopId == reminder.stopId
-                && (arrival.stopStatus == .normal || arrival.stopStatus == .notDeparted)
+            arrival.stopId == reminder.stopId && arrival.stopStatus == 0
         }
 
-        // Get route stops to calculate stops away
-        let routeStops = await cacheService.getCachedRouteStops(for: reminder.routeId) ?? []
-
         for arrival in matchingArrivals {
-            guard let stopsAway = calculateStopsAway(
-                arrival: arrival,
-                targetStopId: reminder.stopId,
-                routeStops: routeStops
-            ) else { continue }
-
-            if stopsAway <= reminder.advanceStops && stopsAway >= 0 {
-                await triggerAlert(reminder: reminder, stopsAway: stopsAway)
+            if let stopSeq = arrival.stopSequence, stopSeq <= reminder.advanceStops && stopSeq >= 0 {
+                await triggerAlert(reminder: reminder, stopsAway: stopSeq)
                 notifiedReminders.insert(reminder.id)
                 break
             }
         }
     }
 
-    private func calculateStopsAway(
-        arrival: ArrivalEstimation,
-        targetStopId: String,
-        routeStops: [RouteStop]
-    ) -> Int? {
-        let directionStops = routeStops.filter { $0.direction == arrival.direction }
-        guard let targetStop = directionStops.first(where: { $0.stopId == targetStopId }),
-              let currentStop = directionStops.first(where: { $0.stopId == arrival.stopId })
-        else { return nil }
-
-        return targetStop.stopSequence - currentStop.stopSequence
-    }
-
     private func triggerAlert(reminder: Reminder, stopsAway: Int) async {
         let routeName = reminder.routeName ?? reminder.routeId
         let stopName = reminder.stopName ?? reminder.stopId
 
-        // Notification
         if reminder.notificationPreferences.notification {
             notificationService.scheduleArrivalNotification(
                 reminder: reminder,
@@ -151,7 +120,6 @@ final class ReminderMonitor: ObservableObject {
             )
         }
 
-        // Speech
         if reminder.notificationPreferences.speech {
             speechService.announceArrival(routeName: routeName, stopName: stopName)
         }
@@ -159,13 +127,13 @@ final class ReminderMonitor: ObservableObject {
 
     // MARK: - Helpers
 
-    private func findCity(for routeId: String) async -> City? {
-        for city in City.allCases {
-            if let routes = await cacheService.getCachedRoutes(for: city),
-               routes.contains(where: { $0.id == routeId }) {
-                return city
-            }
+    private func findCity(for routeId: String) -> City? {
+        let prefix = String(routeId.prefix(3))
+        switch prefix {
+        case "TPE": return .taipei
+        case "NWT": return .newTaipei
+        case "TAO": return .taoyuan
+        default: return .interCity
         }
-        return nil
     }
 }

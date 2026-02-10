@@ -24,14 +24,14 @@
 
 **Purpose**: Backend project initialization, dependencies, and configuration
 
-- [ ] T001 Create backend project directory structure per plan.md: `backend/app/{models,routers,services,middleware}/`, `backend/tests/{unit,integration,contract}/`
-- [ ] T002 Create `backend/pyproject.toml` with project metadata, ruff config, and pytest config
-- [ ] T003 [P] Create `backend/requirements.txt` with production dependencies: fastapi, uvicorn, httpx, redis, pydantic, pydantic-settings, structlog, tenacity, cbor2, cryptography
-- [ ] T004 [P] Create `backend/requirements-dev.txt` with dev dependencies: pytest, pytest-asyncio, pytest-cov, fakeredis, httpx (test client), ruff
-- [ ] T005 Create `backend/app/config.py` with Pydantic BaseSettings loading env vars: TDX_CLIENT_ID, TDX_CLIENT_SECRET, REDIS_URL, ATTEST_ENVIRONMENT, ATTEST_BYPASS, HOST, PORT, DEBUG, LOG_LEVEL per quickstart.md
-- [ ] T006 Create `backend/.env.example` with all environment variables documented per quickstart.md
-- [ ] T007 [P] Create `backend/Dockerfile` for FastAPI service (Python 3.12-slim, uvicorn entrypoint)
-- [ ] T008 [P] Create `docker-compose.yml` at repository root with api and redis services per quickstart.md
+- [x] T001 Create backend project directory structure per plan.md: `backend/app/{models,routers,services,middleware}/`, `backend/tests/{unit,integration,contract}/`
+- [x] T002 Create `backend/pyproject.toml` with project metadata, ruff config, and pytest config
+- [x] T003 [P] Create `backend/requirements.txt` with production dependencies: fastapi, uvicorn, httpx, redis, pydantic, pydantic-settings, structlog, tenacity, cbor2, cryptography
+- [x] T004 [P] Create `backend/requirements-dev.txt` with dev dependencies: pytest, pytest-asyncio, pytest-cov, fakeredis, httpx (test client), ruff
+- [x] T005 Create `backend/app/config.py` with Pydantic BaseSettings loading env vars: TDX_CLIENT_ID, TDX_CLIENT_SECRET, REDIS_URL, ATTEST_ENVIRONMENT, ATTEST_BYPASS, HOST, PORT, DEBUG, LOG_LEVEL per quickstart.md
+- [x] T006 Create `backend/.env.example` with all environment variables documented per quickstart.md
+- [x] T007 [P] Create `backend/Dockerfile` for FastAPI service (Python 3.12-slim, uvicorn entrypoint)
+- [x] T008 [P] Create `docker-compose.yml` at repository root with api and redis services per quickstart.md
 
 **Checkpoint**: Backend project scaffolding complete, `pip install -r requirements.txt` succeeds.
 
@@ -45,22 +45,22 @@
 
 ### Tests for Foundation
 
-- [ ] T009 [P] Write unit tests for TDX token manager in `backend/tests/unit/test_tdx_auth.py`: test token fetch, test proactive refresh at 90% lifetime, test double-check locking, test 401 invalidation
-- [ ] T010 [P] Write unit tests for Redis cache service in `backend/tests/unit/test_cache.py`: test get_or_fetch cache hit, cache miss, stampede protection with SET NX EX, TTL correctness (86400s static, 30s dynamic)
-- [ ] T011 [P] Write unit tests for Pydantic models in `backend/tests/unit/test_models.py`: test TDX PascalCase → snake_case parsing (TDXRoute, TDXStop, TDXEstimatedArrival, NameType with Zh_tw alias), test API response models (RouteResponse, StopResponse, ArrivalResponse, ErrorResponse), test from_tdx() conversion
-- [ ] T012 [P] Write unit tests for TDX client in `backend/tests/unit/test_tdx_client.py`: test get_routes, test get_stops, test get_arrivals, test retry on timeout/5xx, test 401 token refresh retry
+- [x] T009 [P] Write unit tests for TDX token manager in `backend/tests/unit/test_tdx_auth.py`: test token fetch, test proactive refresh at 90% lifetime, test double-check locking, test 401 invalidation
+- [x] T010 [P] Write unit tests for Redis cache service in `backend/tests/unit/test_cache.py`: test get_or_fetch cache hit, cache miss, stampede protection with SET NX EX, TTL correctness (86400s static, 30s dynamic)
+- [x] T011 [P] Write unit tests for Pydantic models in `backend/tests/unit/test_models.py`: test TDX PascalCase → snake_case parsing (TDXRoute, TDXStop, TDXEstimatedArrival, NameType with Zh_tw alias), test API response models (RouteResponse, StopResponse, ArrivalResponse, ErrorResponse), test from_tdx() conversion
+- [x] T012 [P] Write unit tests for TDX client in `backend/tests/unit/test_tdx_client.py`: test get_routes, test get_stops, test get_arrivals, test retry on timeout/5xx, test 401 token refresh retry
 
 ### Implementation for Foundation
 
-- [ ] T013 [P] Create ErrorResponse model in `backend/app/models/error.py` with error_code, message, detail fields and error code constants (INVALID_REQUEST, ATTEST_REQUIRED, ATTEST_INVALID, ROUTE_NOT_FOUND, RATE_LIMITED, TDX_UNAVAILABLE, SERVER_ERROR) per data-model.md
-- [ ] T014 [P] Create TDX internal models in `backend/app/models/tdx.py`: TDXBaseModel with alias_generator=to_pascal, NameType with Field(alias="Zh_tw"), TDXRoute, StopPosition, TDXStop, TDXStopOfRoute, TDXEstimatedArrival per data-model.md
-- [ ] T015 [P] Create API response models: RouteResponse in `backend/app/models/route.py`, StopResponse and StopOfRouteResponse in `backend/app/models/stop.py`, ArrivalResponse in `backend/app/models/arrival.py` — each with from_tdx() classmethod per data-model.md
-- [ ] T016 Implement TDX OAuth 2.0 token manager in `backend/app/services/tdx_auth.py`: singleton TDXTokenManager with asyncio.Lock, time.monotonic() tracking, 90% lifetime proactive refresh, double-check pattern, invalidate() method per research.md
-- [ ] T017 Implement Redis cache service in `backend/app/services/cache.py`: CacheService with get_or_fetch (cache-aside pattern), stampede protection via SET NX EX, structured key naming (tdx:routes:{city}, tdx:stops:{city}:{route}, tdx:eta:{city}:{route}), two-tier TTL (STATIC_TTL=86400, DYNAMIC_TTL=30) per research.md
-- [ ] T018 Implement TDX API client in `backend/app/services/tdx_client.py`: TDXClient using long-lived httpx.AsyncClient, tenacity retry (3 attempts, exponential 1s/2s/4s), 401 token refresh, methods for get_routes(city), get_stops(city, route), get_arrivals(city, route) per research.md
-- [ ] T019 Create FastAPI app entry point in `backend/app/main.py`: lifespan context manager initializing httpx.AsyncClient (connect=5s, read=10s, max_connections=100, keepalive=20), TDXTokenManager, Redis client, TDXClient on app.state; configure structlog JSON logging; include API v1 router prefix per research.md
-- [ ] T020 Create dependency injection functions in `backend/app/dependencies.py`: get_tdx_client, get_redis, get_cache_service, get_bus_service using Depends() chain and app.state singletons per research.md
-- [ ] T021 Implement global error handler and HTTPException overrides in `backend/app/main.py`: catch TDX errors → 502 TDX_UNAVAILABLE, validation errors → 400 INVALID_REQUEST, unhandled → 500 SERVER_ERROR; include detail only when DEBUG=true per contracts/backend-api.md
+- [x] T013 [P] Create ErrorResponse model in `backend/app/models/error.py` with error_code, message, detail fields and error code constants (INVALID_REQUEST, ATTEST_REQUIRED, ATTEST_INVALID, ROUTE_NOT_FOUND, RATE_LIMITED, TDX_UNAVAILABLE, SERVER_ERROR) per data-model.md
+- [x] T014 [P] Create TDX internal models in `backend/app/models/tdx.py`: TDXBaseModel with alias_generator=to_pascal, NameType with Field(alias="Zh_tw"), TDXRoute, StopPosition, TDXStop, TDXStopOfRoute, TDXEstimatedArrival per data-model.md
+- [x] T015 [P] Create API response models: RouteResponse in `backend/app/models/route.py`, StopResponse and StopOfRouteResponse in `backend/app/models/stop.py`, ArrivalResponse in `backend/app/models/arrival.py` — each with from_tdx() classmethod per data-model.md
+- [x] T016 Implement TDX OAuth 2.0 token manager in `backend/app/services/tdx_auth.py`: singleton TDXTokenManager with asyncio.Lock, time.monotonic() tracking, 90% lifetime proactive refresh, double-check pattern, invalidate() method per research.md
+- [x] T017 Implement Redis cache service in `backend/app/services/cache.py`: CacheService with get_or_fetch (cache-aside pattern), stampede protection via SET NX EX, structured key naming (tdx:routes:{city}, tdx:stops:{city}:{route}, tdx:eta:{city}:{route}), two-tier TTL (STATIC_TTL=86400, DYNAMIC_TTL=30) per research.md
+- [x] T018 Implement TDX API client in `backend/app/services/tdx_client.py`: TDXClient using long-lived httpx.AsyncClient, tenacity retry (3 attempts, exponential 1s/2s/4s), 401 token refresh, methods for get_routes(city), get_stops(city, route), get_arrivals(city, route) per research.md
+- [x] T019 Create FastAPI app entry point in `backend/app/main.py`: lifespan context manager initializing httpx.AsyncClient (connect=5s, read=10s, max_connections=100, keepalive=20), TDXTokenManager, Redis client, TDXClient on app.state; configure structlog JSON logging; include API v1 router prefix per research.md
+- [x] T020 Create dependency injection functions in `backend/app/dependencies.py`: get_tdx_client, get_redis, get_cache_service, get_bus_service using Depends() chain and app.state singletons per research.md
+- [x] T021 Implement global error handler and HTTPException overrides in `backend/app/main.py`: catch TDX errors → 502 TDX_UNAVAILABLE, validation errors → 400 INVALID_REQUEST, unhandled → 500 SERVER_ERROR; include detail only when DEBUG=true per contracts/backend-api.md
 
 **Checkpoint**: Foundation ready — `pytest backend/tests/unit/` passes. Cache, TDX client, models, and error handling all functional.
 
@@ -74,28 +74,28 @@
 
 ### Tests for User Story 1
 
-- [ ] T022 [P] [US1] Write integration tests for routes API in `backend/tests/integration/test_routes_api.py`: test GET /api/v1/routes/{city} with keyword, test pagination (limit/offset, X-Total-Count header), test invalid city → 400, test Cache-Control: max-age=3600 header, test TDX unavailable → 502
-- [ ] T023 [P] [US1] Write integration tests for stops API in `backend/tests/integration/test_stops_api.py`: test GET /api/v1/routes/{city}/{route_name}/stops returns direction 0 and 1, test 404 for unknown route, test Cache-Control: max-age=3600 header
-- [ ] T024 [P] [US1] Write integration tests for arrivals API in `backend/tests/integration/test_arrivals_api.py`: test GET /api/v1/arrivals/{city}/{route_name}, test stop_id and direction query filters, test Cache-Control: max-age=15 header, test 404 for unknown route
-- [ ] T025 [P] [US1] Write integration test for health endpoint in `backend/tests/integration/test_health_api.py`: test GET /api/v1/health returns status/redis/tdx/version/timestamp, test 503 when Redis or TDX unreachable
+- [x] T022 [P] [US1] Write integration tests for routes API in `backend/tests/integration/test_routes_api.py`: test GET /api/v1/routes/{city} with keyword, test pagination (limit/offset, X-Total-Count header), test invalid city → 400, test Cache-Control: max-age=3600 header, test TDX unavailable → 502
+- [x] T023 [P] [US1] Write integration tests for stops API in `backend/tests/integration/test_stops_api.py`: test GET /api/v1/routes/{city}/{route_name}/stops returns direction 0 and 1, test 404 for unknown route, test Cache-Control: max-age=3600 header
+- [x] T024 [P] [US1] Write integration tests for arrivals API in `backend/tests/integration/test_arrivals_api.py`: test GET /api/v1/arrivals/{city}/{route_name}, test stop_id and direction query filters, test Cache-Control: max-age=15 header, test 404 for unknown route
+- [x] T025 [P] [US1] Write integration test for health endpoint in `backend/tests/integration/test_health_api.py`: test GET /api/v1/health returns status/redis/tdx/version/timestamp, test 503 when Redis or TDX unreachable
 
 ### Backend Implementation for User Story 1
 
-- [ ] T026 [US1] Implement routes router in `backend/app/routers/routes.py`: GET /routes/{city} with keyword query param, limit/offset pagination, X-Total-Count header, city validation (Taipei, NewTaipei, Taoyuan, InterCity), Cache-Control: max-age=3600 per contracts/backend-api.md
-- [ ] T027 [US1] Implement stops router in `backend/app/routers/stops.py`: GET /routes/{city}/{route_name}/stops returning list[StopOfRouteResponse] grouped by direction (0=去程, 1=返程), Cache-Control: max-age=3600 per contracts/backend-api.md
-- [ ] T028 [US1] Implement arrivals router in `backend/app/routers/arrivals.py`: GET /arrivals/{city}/{route_name} with optional stop_id and direction query params, Cache-Control: max-age=15 must-revalidate per contracts/backend-api.md
-- [ ] T029 [US1] Implement health router in `backend/app/routers/health.py`: GET /health checking Redis connectivity and TDX reachability, returning version and timestamp, 200 for healthy / 503 for degraded per contracts/backend-api.md
-- [ ] T030 [US1] Register all routers in `backend/app/main.py` with /api/v1 prefix and wire dependency injection
+- [x] T026 [US1] Implement routes router in `backend/app/routers/routes.py`: GET /routes/{city} with keyword query param, limit/offset pagination, X-Total-Count header, city validation (Taipei, NewTaipei, Taoyuan, InterCity), Cache-Control: max-age=3600 per contracts/backend-api.md
+- [x] T027 [US1] Implement stops router in `backend/app/routers/stops.py`: GET /routes/{city}/{route_name}/stops returning list[StopOfRouteResponse] grouped by direction (0=去程, 1=返程), Cache-Control: max-age=3600 per contracts/backend-api.md
+- [x] T028 [US1] Implement arrivals router in `backend/app/routers/arrivals.py`: GET /arrivals/{city}/{route_name} with optional stop_id and direction query params, Cache-Control: max-age=15 must-revalidate per contracts/backend-api.md
+- [x] T029 [US1] Implement health router in `backend/app/routers/health.py`: GET /health checking Redis connectivity and TDX reachability, returning version and timestamp, 200 for healthy / 503 for degraded per contracts/backend-api.md
+- [x] T030 [US1] Register all routers in `backend/app/main.py` with /api/v1 prefix and wire dependency injection
 
 ### App-Side Implementation for User Story 1
 
-- [ ] T031 [P] [US1] Create BackendAPIService in `BusAlert/BusAlertKit/Services/BackendAPIService.swift`: URLSession-based HTTP client with base URL config (DEBUG: localhost:8000, RELEASE: production URL), methods for searchRoutes(city, keyword), getStops(city, routeName), getArrivals(city, routeName, stopId?, direction?), JSON decoding with snake_case key strategy
-- [ ] T032 [P] [US1] Update Route model in `BusAlert/BusAlertKit/Models/` to match backend API response (id, routeNumber, routeName, departureStop, destinationStop, city) with Codable conformance per data-model.md
-- [ ] T033 [P] [US1] Update Stop model in `BusAlert/BusAlertKit/Models/` to match backend API response (id, stopName, latitude, longitude, stopSequence, direction) with coordinate computed property per data-model.md
-- [ ] T034 [P] [US1] Update ArrivalEstimation model in `BusAlert/BusAlertKit/Models/` to match backend API response per data-model.md
-- [ ] T035 [US1] Update App ViewModels to use BackendAPIService instead of direct TDX calls: route search, stop listing, and arrival display ViewModels in `BusAlert/BusAlertApp/ViewModels/`
-- [ ] T036 [US1] Implement error handling in BackendAPIService: map HTTP status codes to user-friendly error messages per ErrorResponse format (400→INVALID_REQUEST, 502→TDX_UNAVAILABLE, etc.), expose retry capability per FR-009
-- [ ] T037 [US1] Implement local static data cache in App using Cache-Control headers: cache routes and stops responses (max-age=3600) for offline display per FR-010
+- [x] T031 [P] [US1] Create BackendAPIService in `BusAlert/BusAlertKit/Services/BackendAPIService.swift`: URLSession-based HTTP client with base URL config (DEBUG: localhost:8000, RELEASE: production URL), methods for searchRoutes(city, keyword), getStops(city, routeName), getArrivals(city, routeName, stopId?, direction?), JSON decoding with snake_case key strategy
+- [x] T032 [P] [US1] Update Route model in `BusAlert/BusAlertKit/Models/` to match backend API response (id, routeNumber, routeName, departureStop, destinationStop, city) with Codable conformance per data-model.md
+- [x] T033 [P] [US1] Update Stop model in `BusAlert/BusAlertKit/Models/` to match backend API response (id, stopName, latitude, longitude, stopSequence, direction) with coordinate computed property per data-model.md
+- [x] T034 [P] [US1] Update ArrivalEstimation model in `BusAlert/BusAlertKit/Models/` to match backend API response per data-model.md
+- [x] T035 [US1] Update App ViewModels to use BackendAPIService instead of direct TDX calls: route search, stop listing, and arrival display ViewModels in `BusAlert/BusAlertApp/ViewModels/`
+- [x] T036 [US1] Implement error handling in BackendAPIService: map HTTP status codes to user-friendly error messages per ErrorResponse format (400→INVALID_REQUEST, 502→TDX_UNAVAILABLE, etc.), expose retry capability per FR-009
+- [x] T037 [US1] Implement local static data cache in App using Cache-Control headers: cache routes and stops responses (max-age=3600) for offline display per FR-010
 
 **Checkpoint**: Backend API serves route search, stops, and arrivals. App displays data from backend. Health check works. `pytest backend/tests/` passes.
 
@@ -109,10 +109,10 @@
 
 ### Implementation for User Story 2
 
-- [ ] T038 [P] [US2] Update ReminderMonitor in `BusAlert/BusAlertApp/Services/ReminderMonitor.swift` to use BackendAPIService for arrival queries instead of direct TDX calls: fetch arrival estimates from GET /arrivals/{city}/{route} with stop_id and direction filters
-- [ ] T039 [US2] Update BackgroundTaskService in `BusAlert/BusAlertApp/Services/BackgroundTaskService.swift` to schedule Background App Refresh tasks that query backend API for active reminders' arrival status per FR-004
-- [ ] T040 [US2] Integrate NotificationService and SpeechService with updated ReminderMonitor: trigger local notification, vibration, and/or speech based on NotificationPreferences when bus arrives at advance-stop threshold per FR-003
-- [ ] T041 [US2] Handle backend error responses in reminder monitoring: when API returns 502/503, skip update and retry on next cycle; when 429 (rate limited), respect Retry-After header per edge cases
+- [x] T038 [P] [US2] Update ReminderMonitor in `BusAlert/BusAlertApp/Services/ReminderMonitor.swift` to use BackendAPIService for arrival queries instead of direct TDX calls: fetch arrival estimates from GET /arrivals/{city}/{route} with stop_id and direction filters
+- [x] T039 [US2] Update BackgroundTaskService in `BusAlert/BusAlertApp/Services/BackgroundTaskService.swift` to schedule Background App Refresh tasks that query backend API for active reminders' arrival status per FR-004
+- [x] T040 [US2] Integrate NotificationService and SpeechService with updated ReminderMonitor: trigger local notification, vibration, and/or speech based on NotificationPreferences when bus arrives at advance-stop threshold per FR-003
+- [x] T041 [US2] Handle backend error responses in reminder monitoring: when API returns 502/503, skip update and retry on next cycle; when 429 (rate limited), respect Retry-After header per edge cases
 
 **Checkpoint**: Active reminder triggers local notification when backend reports bus at configured advance stops. Background refresh works.
 
@@ -159,19 +159,19 @@
 
 ### Tests for Security
 
-- [ ] T051 [P] Write unit tests for App Attest middleware in `backend/tests/unit/test_attest.py`: test challenge generation, test attestation registration (CBOR decode, cert chain, nonce verification), test assertion verification (counter increment, signature check), test ATTEST_BYPASS=true in dev mode, test missing headers → 401
-- [ ] T052 [P] Write unit tests for rate limiter in `backend/tests/unit/test_rate_limit.py`: test per-device rate limits (30/30/60/120 req/min per endpoint type), test 429 response with Retry-After header, test different device IDs are independent
+- [x] T051 [P] Write unit tests for App Attest middleware in `backend/tests/unit/test_attest.py`: test challenge generation, test attestation registration (CBOR decode, cert chain, nonce verification), test assertion verification (counter increment, signature check), test ATTEST_BYPASS=true in dev mode, test missing headers → 401
+- [x] T052 [P] Write unit tests for rate limiter in `backend/tests/unit/test_rate_limit.py`: test per-device rate limits (30/30/60/120 req/min per endpoint type), test 429 response with Retry-After header, test different device IDs are independent
 
 ### Backend Implementation
 
-- [ ] T053 Implement App Attest middleware in `backend/app/middleware/attest.py`: challenge endpoint (GET /attest/challenge), registration endpoint (POST /attest/register) with CBOR decode + cert chain verification, assertion verification middleware checking X-Device-ID, X-Attest-Assertion, X-Attest-Challenge headers, counter tracking, ATTEST_BYPASS env var for dev per research.md and contracts/backend-api.md
-- [ ] T054 Implement rate limiting middleware in `backend/app/middleware/rate_limit.py`: per-device (X-Device-ID) sliding window rate limits using Redis (routes: 30/min, stops: 30/min, arrivals: 60/min, global: 120/min), 429 response with Retry-After header per contracts/backend-api.md
-- [ ] T055 Register attest and rate limit middleware in `backend/app/main.py`, add attest router for /api/v1/attest/ endpoints, exclude /health from authentication per contracts/backend-api.md
+- [x] T053 Implement App Attest middleware in `backend/app/middleware/attest.py`: challenge endpoint (GET /attest/challenge), registration endpoint (POST /attest/register) with CBOR decode + cert chain verification, assertion verification middleware checking X-Device-ID, X-Attest-Assertion, X-Attest-Challenge headers, counter tracking, ATTEST_BYPASS env var for dev per research.md and contracts/backend-api.md
+- [x] T054 Implement rate limiting middleware in `backend/app/middleware/rate_limit.py`: per-device (X-Device-ID) sliding window rate limits using Redis (routes: 30/min, stops: 30/min, arrivals: 60/min, global: 120/min), 429 response with Retry-After header per contracts/backend-api.md
+- [x] T055 Register attest and rate limit middleware in `backend/app/main.py`, add attest router for /api/v1/attest/ endpoints, exclude /health from authentication per contracts/backend-api.md
 
 ### App-Side Implementation
 
-- [ ] T056 [P] Create AppAttestService in `BusAlert/BusAlertKit/Services/AppAttestService.swift`: key generation via DCAppAttestService.shared.generateKey(), challenge fetch from backend, attestKey for registration, generateAssertion for per-request signing per FR-011a/FR-011b and research.md
-- [ ] T057 Integrate AppAttestService with BackendAPIService in `BusAlert/BusAlertKit/Services/BackendAPIService.swift`: attach X-Device-ID (identifierForVendor), X-Attest-Assertion, X-Attest-Challenge headers to all API requests; handle 401 ATTEST_REQUIRED by re-registering per FR-011a
+- [x] T056 [P] Create AppAttestService in `BusAlert/BusAlertKit/Services/AppAttestService.swift`: key generation via DCAppAttestService.shared.generateKey(), challenge fetch from backend, attestKey for registration, generateAssertion for per-request signing per FR-011a/FR-011b and research.md
+- [x] T057 Integrate AppAttestService with BackendAPIService in `BusAlert/BusAlertKit/Services/BackendAPIService.swift`: attach X-Device-ID (identifierForVendor), X-Attest-Assertion, X-Attest-Challenge headers to all API requests; handle 401 ATTEST_REQUIRED by re-registering per FR-011a
 
 **Checkpoint**: All API endpoints (except /health) require valid App Attest. Rate limiting enforced per device. App authenticates via App Attest.
 
@@ -181,14 +181,14 @@
 
 **Purpose**: Deployment, CI/CD, observability, and final validation.
 
-- [ ] T058 [P] Create `backend/.github/workflows/ci.yml`: pytest + ruff on PR, `terraform plan` on infra changes, Docker build + ECR push + ECS deploy on main merge, `terraform apply` for infra changes on main merge, OIDC authentication per quickstart.md CI/CD section
-- [ ] T059 [P] Configure structlog JSON output format in `backend/app/main.py` for CloudWatch Logs ingestion per FR-019a
-- [ ] T060 [P] Write contract test validating OpenAPI schema in `backend/tests/contract/test_openapi_schema.py`: verify all endpoints match contracts/backend-api.md (paths, response models, error codes, headers)
-- [ ] T063 [P] Create Terraform infrastructure in `infra/`: VPC (public/private subnets, NAT Gateway), ECS Fargate cluster + service + task definition + ALB, ElastiCache Redis, ECR repository, IAM roles, security groups, S3 backend for state + DynamoDB lock table, `variables.tf` and `terraform.tfvars.example` per research.md AWS deployment architecture
-- [ ] T064 [P] Add CloudWatch resources to Terraform (`infra/cloudwatch.tf`): log group for ECS, API response time p95 alarm (threshold 500ms per SC-002), 5xx error rate alarm (>1%), TDX source availability alarm, Redis connectivity alarm, service uptime monitoring (target 99.5% per SC-004) per FR-019b
-- [ ] T065 [P] Create load test script (locust or equivalent) validating backend handles 2x expected concurrent traffic: test all API endpoints under sustained load, verify p95 latency stays within SC-002 threshold, verify rate limiting functions correctly under pressure per constitution IV
-- [ ] T061 Run full test suite: `pytest backend/tests/ --cov=app --cov-report=term-missing` and `ruff check backend/app/ && ruff format --check backend/app/`
-- [ ] T062 Validate quickstart.md end-to-end: start Redis, start backend, run health check, search routes, query stops, query arrivals per quickstart.md verification steps
+- [x] T058 [P] Create `backend/.github/workflows/ci.yml`: pytest + ruff on PR, `terraform plan` on infra changes, Docker build + ECR push + ECS deploy on main merge, `terraform apply` for infra changes on main merge, OIDC authentication per quickstart.md CI/CD section
+- [x] T059 [P] Configure structlog JSON output format in `backend/app/main.py` for CloudWatch Logs ingestion per FR-019a
+- [x] T060 [P] Write contract test validating OpenAPI schema in `backend/tests/contract/test_openapi_schema.py`: verify all endpoints match contracts/backend-api.md (paths, response models, error codes, headers)
+- [x] T063 [P] Create Terraform infrastructure in `infra/`: VPC (public/private subnets, NAT Gateway), ECS Fargate cluster + service + task definition + ALB, ElastiCache Redis, ECR repository, IAM roles, security groups, S3 backend for state + DynamoDB lock table, `variables.tf` and `terraform.tfvars.example` per research.md AWS deployment architecture
+- [x] T064 [P] Add CloudWatch resources to Terraform (`infra/cloudwatch.tf`): log group for ECS, API response time p95 alarm (threshold 500ms per SC-002), 5xx error rate alarm (>1%), TDX source availability alarm, Redis connectivity alarm, service uptime monitoring (target 99.5% per SC-004) per FR-019b
+- [x] T065 [P] Create load test script (locust or equivalent) validating backend handles 2x expected concurrent traffic: test all API endpoints under sustained load, verify p95 latency stays within SC-002 threshold, verify rate limiting functions correctly under pressure per constitution IV
+- [x] T061 Run full test suite: `pytest backend/tests/ --cov=app --cov-report=term-missing` and `ruff check backend/app/ && ruff format --check backend/app/`
+- [x] T062 Validate quickstart.md end-to-end: start Redis, start backend, run health check, search routes, query stops, query arrivals per quickstart.md verification steps
 
 ---
 

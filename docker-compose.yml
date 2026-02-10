@@ -1,0 +1,22 @@
+version: '3.8'
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - TDX_CLIENT_ID=${TDX_CLIENT_ID}
+      - TDX_CLIENT_SECRET=${TDX_CLIENT_SECRET}
+      - ATTEST_ENVIRONMENT=development
+      - ATTEST_BYPASS=true
+      - DEBUG=true
+    depends_on:
+      - redis
+    volumes:
+      - ./backend/app:/app/app
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

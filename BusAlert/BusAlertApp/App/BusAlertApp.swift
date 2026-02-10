@@ -27,22 +27,25 @@ struct BusAlertApp: App {
 struct MainTabView: View {
     @EnvironmentObject var syncService: iCloudSyncService
 
-    // Services (in production, these would be injected via DI)
-    @State private var tdxAuthService: TDXAuthService?
-    @State private var tdxService: TDXService?
+    // Services
+    @State private var attestService = AppAttestService()
+    @State private var apiService: BackendAPIService
     @State private var cacheService = CacheService()
+
     @State private var notificationService = NotificationService()
     @State private var speechService = SpeechService()
+
+    init() {
+        let attest = AppAttestService()
+        _attestService = State(initialValue: attest)
+        _apiService = State(initialValue: BackendAPIService(attestService: attest))
+    }
 
     var body: some View {
         TabView {
             // Reminders tab
             NavigationStack {
-                if let viewModel = makeReminderListViewModel() {
-                    ReminderListView(viewModel: viewModel)
-                } else {
-                    Text("初始化中...")
-                }
+                ReminderListView(viewModel: makeReminderListViewModel())
             }
             .tabItem {
                 Label("提醒", systemImage: "bell.fill")
@@ -50,11 +53,12 @@ struct MainTabView: View {
 
             // Search tab
             NavigationStack {
-                if let searchVM = makeRouteSearchViewModel() {
-                    RouteSearchView(viewModel: searchVM) { _ in }
-                } else {
-                    Text("初始化中...")
-                }
+                RouteSearchView(
+                    viewModel: RouteSearchViewModel(
+                        apiService: apiService,
+                        cacheService: cacheService
+                    )
+                ) { _ in }
             }
             .tabItem {
                 Label("搜尋", systemImage: "magnifyingglass")
@@ -69,24 +73,14 @@ struct MainTabView: View {
                 Label("設定", systemImage: "gearshape.fill")
             }
         }
-        .onAppear {
-            initializeServices()
+        .task {
+            try? await attestService.registerIfNeeded()
         }
     }
 
-    private func initializeServices() {
-        guard tdxAuthService == nil else { return }
-        let clientId = Bundle.main.object(forInfoDictionaryKey: "TDXClientID") as? String ?? ""
-        let clientSecret = Bundle.main.object(forInfoDictionaryKey: "TDXClientSecret") as? String ?? ""
-        let auth = TDXAuthService(clientId: clientId, clientSecret: clientSecret)
-        tdxAuthService = auth
-        tdxService = TDXService(authService: auth)
-    }
-
-    private func makeReminderListViewModel() -> ReminderListViewModel? {
-        guard let tdx = tdxService else { return nil }
+    private func makeReminderListViewModel() -> ReminderListViewModel {
         let monitor = ReminderMonitor(
-            tdxService: tdx,
+            apiService: apiService,
             notificationService: notificationService,
             speechService: speechService,
             syncService: syncService,
@@ -97,10 +91,5 @@ struct MainTabView: View {
             reminderMonitor: monitor,
             notificationService: notificationService
         )
-    }
-
-    private func makeRouteSearchViewModel() -> RouteSearchViewModel? {
-        guard let tdx = tdxService else { return nil }
-        return RouteSearchViewModel(tdxService: tdx, cacheService: cacheService)
     }
 }

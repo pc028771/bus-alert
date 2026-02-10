@@ -1,14 +1,17 @@
 import Foundation
 
-/// Bus route data from TDX API.
+/// Bus route data from backend API.
 public struct Route: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let routeNumber: String
     public let routeName: String
     public let departureStop: String
     public let destinationStop: String
-    public let city: City
-    public let routeType: RouteType
+    public let city: String
+
+    public var cityEnum: City? {
+        City(apiPath: city)
+    }
 
     public init(
         id: String,
@@ -16,8 +19,7 @@ public struct Route: Codable, Identifiable, Equatable, Sendable {
         routeName: String,
         departureStop: String,
         destinationStop: String,
-        city: City,
-        routeType: RouteType
+        city: String
     ) {
         self.id = id
         self.routeNumber = routeNumber
@@ -25,6 +27,5 @@ public struct Route: Codable, Identifiable, Equatable, Sendable {
         self.departureStop = departureStop
         self.destinationStop = destinationStop
         self.city = city
-        self.routeType = routeType
     }
 }

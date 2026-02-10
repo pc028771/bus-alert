@@ -1,0 +1,10 @@
+project_name      = "busalert"
+environment       = "production"
+aws_region        = "ap-northeast-1"
+vpc_cidr          = "10.0.0.0/16"
+ecs_cpu           = 256
+ecs_memory        = 512
+ecs_desired_count = 2
+redis_node_type   = "cache.t3.micro"
+docker_image_tag  = "latest"
+domain_name       = "api.busalert.example.com"

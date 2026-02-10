@@ -5,7 +5,7 @@ import BusAlertKit
 /// ViewModel for route search and stop selection flow.
 @MainActor
 final class RouteSearchViewModel: ObservableObject {
-    private let tdxService: TDXService
+    private let apiService: BackendAPIService
     private let cacheService: CacheService
 
     @Published var searchText = ""
@@ -16,17 +16,14 @@ final class RouteSearchViewModel: ObservableObject {
 
     // Stop selection
     @Published var selectedRoute: Route?
-    @Published private(set) var goStops: [RouteStop] = []
-    @Published private(set) var backStops: [RouteStop] = []
-    @Published private(set) var stops: [Stop] = []
+    @Published private(set) var stopDirections: [StopOfRoute] = []
     @Published var selectedDirection: Int = 0
     @Published private(set) var isLoadingStops = false
 
-    private var searchTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
-    init(tdxService: TDXService, cacheService: CacheService) {
-        self.tdxService = tdxService
+    init(apiService: BackendAPIService, cacheService: CacheService) {
+        self.apiService = apiService
         self.cacheService = cacheService
         setupSearchDebounce()
     }
@@ -55,16 +52,11 @@ final class RouteSearchViewModel: ObservableObject {
         error = nil
 
         do {
-            let results = try await tdxService.fetchRoutes(
+            let results = try await apiService.searchRoutes(
                 city: selectedCity,
                 keyword: keyword
             )
             routes = results
-
-            // Cache route results
-            if !results.isEmpty {
-                await cacheService.cacheRoutes(results, for: selectedCity)
-            }
         } catch {
             self.error = error.localizedDescription
             routes = []
@@ -81,17 +73,11 @@ final class RouteSearchViewModel: ObservableObject {
         error = nil
 
         do {
-            let result = try await tdxService.fetchStopsOfRoute(
-                city: route.city,
+            let results = try await apiService.getStops(
+                city: selectedCity,
                 routeName: route.routeNumber
             )
-            goStops = result.go.sorted { $0.stopSequence < $1.stopSequence }
-            backStops = result.back.sorted { $0.stopSequence < $1.stopSequence }
-            stops = result.stops
-
-            // Cache the results
-            await cacheService.cacheStops(result.stops, for: route.id)
-            await cacheService.cacheRouteStops(result.go + result.back, for: route.id)
+            stopDirections = results
         } catch {
             self.error = error.localizedDescription
         }
@@ -101,14 +87,19 @@ final class RouteSearchViewModel: ObservableObject {
 
     // MARK: - Helpers
 
-    /// Returns the stop name for a given stop ID.
-    func stopName(for stopId: String) -> String {
-        stops.first { $0.id == stopId }?.stopName ?? stopId
+    /// Returns stops for the currently selected direction.
+    var currentDirectionStops: [Stop] {
+        stopDirections.first { $0.direction == selectedDirection }?.stops ?? []
     }
 
-    /// Returns stops for the currently selected direction.
-    var currentDirectionStops: [RouteStop] {
-        selectedDirection == 0 ? goStops : backStops
+    /// Returns the stop name for a given stop ID.
+    func stopName(for stopId: String) -> String {
+        for dir in stopDirections {
+            if let stop = dir.stops.first(where: { $0.id == stopId }) {
+                return stop.stopName
+            }
+        }
+        return stopId
     }
 
     /// Clears the current search and selection.
@@ -116,9 +107,7 @@ final class RouteSearchViewModel: ObservableObject {
         searchText = ""
         routes = []
         selectedRoute = nil
-        goStops = []
-        backStops = []
-        stops = []
+        stopDirections = []
         error = nil
     }
 }
